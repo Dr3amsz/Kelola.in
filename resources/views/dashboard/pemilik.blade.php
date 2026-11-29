@@ -57,7 +57,7 @@
             </div>
         </div>
 
-        <!-- 3. Total Transaksi Hari Ini -->
+        <!-- 3. Pemasukan Hari Ini -->
         <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm hover:shadow-md transition flex items-center gap-4">
             <div class="w-13 h-13 p-3.5 rounded-full bg-[#F3E8FF] text-[#9333EA] flex items-center justify-center shrink-0">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -65,8 +65,9 @@
                 </svg>
             </div>
             <div>
-                <p class="text-xs font-semibold text-[#64748B] mb-0.5">Total Transaksi</p>
-               <p class="text-2xl font-bold text-slate-900 tracking-tight">{{ $totalTransaksiHariIni }}</p>
+                <p class="text-xs font-semibold text-[#64748B] mb-0.5">Catatan Pemasukan Hari Ini</p>
+                <p class="text-2xl font-bold text-slate-900 tracking-tight">{{ $totalPemasukanHariIni }}</p>
+                <p class="text-xs font-semibold text-emerald-600 mt-0.5">Rp {{ number_format($pemasukanHariIni, 0, ',', '.') }}</p>
             </div>
         </div>
     </div>
@@ -147,30 +148,71 @@
                         </div>
                     </div>
 
-                    <div class="p-3.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-100 transition flex items-center justify-between">
+                    <a href="{{ route('pemasukan.riwayat') }}" class="p-3.5 rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-100 transition flex items-center justify-between">
                         <div class="flex items-center gap-3">
                             <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" /></svg>
                             </div>
                             <div>
-                                <h3 class="text-sm font-bold text-slate-800">Pemasukan & Laporan</h3>
-                                <p class="text-xs text-slate-500">Pantau rekapitulasi omset penjualan dan riwayat transaksi.</p>
+                                <h3 class="text-sm font-bold text-slate-800">Pemasukan Harian</h3>
+                                <p class="text-xs text-slate-500">Catat, verifikasi status, dan telusuri riwayat pemasukan toko.</p>
                             </div>
                         </div>
-                    </div>
+                        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                    </a>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Bagian Riwayat Pemasukan (Immanuel) --}}
+    {{-- Ringkasan Pemasukan per Status (Immanuel) --}}
+    <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm mt-6">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h2 class="text-base font-bold text-[#0F2B5C]">Ringkasan Pemasukan per Status</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Rekap jumlah data dan total nominal berdasarkan status alur</p>
+            </div>
+            <a href="{{ route('pemasukan.create') }}" class="text-xs font-semibold text-[#1A6CF0] hover:underline">
+                + Catat Pemasukan
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            @foreach ($ringkasanStatus as $stat)
+                @php
+                    $badgeClass = match ($stat['status']) {
+                        \App\Models\Pemasukan::STATUS_DIPROSES => 'bg-blue-50 text-blue-700',
+                        \App\Models\Pemasukan::STATUS_SELESAI => 'bg-emerald-50 text-emerald-700',
+                        \App\Models\Pemasukan::STATUS_DITOLAK => 'bg-rose-50 text-rose-700',
+                        default => 'bg-amber-50 text-amber-700',
+                    };
+                @endphp
+                <a href="{{ route('pemasukan.riwayat', ['status' => $stat['status']]) }}"
+                   class="p-4 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-blue-50/40 transition block">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $badgeClass }}">
+                            {{ $stat['label'] }}
+                        </span>
+                        <span class="text-xs font-semibold text-slate-500">{{ $stat['jumlah'] }} data</span>
+                    </div>
+                    <p class="text-lg font-bold text-slate-900">
+                        Rp {{ number_format($stat['total'], 0, ',', '.') }}
+                    </p>
+                </a>
+            @endforeach
+        </div>
+    </div>
+
+    {{-- Bagian Riwayat Pemasukan Terbaru (Immanuel) --}}
     <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm mt-6">
         <div class="flex items-center justify-between mb-5">
             <div>
                 <h2 class="text-base font-bold text-[#0F2B5C]">Riwayat Pemasukan Terbaru</h2>
-                <p class="text-xs text-slate-400 mt-0.5">5 transaksi pemasukan terakhir yang dicatat</p>
+                <p class="text-xs text-slate-400 mt-0.5">5 catatan pemasukan terakhir</p>
             </div>
-            <a href="{{ route('pemilik.pemasukan.riwayat') }}" class="text-xs font-semibold text-[#1A6CF0] hover:underline flex items-center gap-1">
+            <a href="{{ route('pemasukan.riwayat') }}" class="text-xs font-semibold text-[#1A6CF0] hover:underline flex items-center gap-1">
                 <span>Lihat semua riwayat</span>
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -187,36 +229,36 @@
                 <table class="w-full text-sm">
                     <thead class="bg-slate-50 border-b border-slate-100">
                         <tr>
-                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">No. Transaksi</th>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Tanggal</th>
-                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Metode</th>
-                            <th class="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Item</th>
-                            <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Total</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Catatan</th>
+                            <th class="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Nominal</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Pencatat</th>
                             <th class="px-4 py-2.5 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-50">
                         @foreach ($riwayatPemasukan as $item)
                             <tr class="hover:bg-slate-50/60 transition">
-                                <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
-                                    #PMS-{{ str_pad($item->id, 4, '0', STR_PAD_LEFT) }}
-                                </td>
-                                <td class="px-4 py-3 text-slate-600">
+                                <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
                                     {{ $item->tanggal->format('d-m-Y') }}
                                 </td>
-                                <td class="px-4 py-3">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $item->badgeMetodeClass() }}">
-                                        {{ $item->labelMetode() }}
+                                <td class="px-4 py-3 text-slate-600">
+                                    <p class="truncate max-w-[220px]">{{ $item->catatan ?: '-' }}</p>
+                                </td>
+                                <td class="px-4 py-3 text-right font-bold text-emerald-600 whitespace-nowrap">
+                                    Rp {{ number_format($item->nominal, 0, ',', '.') }}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold {{ $item->badgeStatusClass() }}">
+                                        {{ $item->labelStatus() }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-center text-slate-600">
-                                    {{ $item->details_count }} item
-                                </td>
-                                <td class="px-4 py-3 text-right font-bold text-emerald-600">
-                                    Rp {{ number_format($item->total_pemasukan, 0, ',', '.') }}
+                                <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
+                                    {{ $item->user?->name ?? '-' }}
                                 </td>
                                 <td class="px-4 py-3 text-center">
-                                    <a href="{{ route('pemilik.pemasukan.show', $item) }}"
+                                    <a href="{{ route('pemasukan.show', $item) }}"
                                        class="inline-flex items-center justify-center w-8 h-8 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg transition"
                                        title="Lihat Detail">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -232,6 +274,8 @@
             </div>
         @endif
     </div>
+
+    @include('dashboard.partials.notifikasi-terbaru')
 
     @include('dashboard.partials.grafik-roris')
 @endsection

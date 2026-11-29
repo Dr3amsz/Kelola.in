@@ -5,190 +5,150 @@ namespace App\Http\Controllers\Pemilik;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePemasukanRequest;
 use App\Http\Requests\UpdatePemasukanRequest;
+use App\Http\Requests\UpdateStatusPemasukanRequest;
+use App\Models\LogAktivitas;
 use App\Models\Pemasukan;
+use App\Notifications\StatusPemasukanBerubahNotification;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class PemasukanController extends Controller
 {
-    /**
-     * Daftar pemasukan harian sekaligus perhitungan total per tanggal.
-     */
-    public function index(Request $request)
+    public function index(): RedirectResponse
     {
-        $this->authorizeRole();
-
-        $tanggal = $request->input('tanggal', now()->toDateString());
-
-        $baseQuery = Pemasukan::whereDate('tanggal', $tanggal);
-
-        $totalHarian     = (clone $baseQuery)->sum('total_pemasukan');
-        $jumlahTransaksi = (clone $baseQuery)->count();
-        $totalTunai      = (clone $baseQuery)->where('metode_bayar', Pemasukan::METODE_TUNAI)->sum('total_pemasukan');
-        $totalNonTunai   = (clone $baseQuery)->whereIn('metode_bayar', [
-            Pemasukan::METODE_TRANSFER,
-            Pemasukan::METODE_QRIS,
-        ])->sum('total_pemasukan');
-
-        $pemasukanList = (clone $baseQuery)
-            ->with('user')
-            ->withCount('details')
-            ->orderByDesc('id')
-            ->paginate(10)
-            ->withQueryString();
-
-        return view('pemilik.pemasukan.index', compact(
-            'tanggal',
-            'totalHarian',
-            'jumlahTransaksi',
-            'totalTunai',
-            'totalNonTunai',
-            'pemasukanList'
-        ));
+        return redirect()->route('pemasukan.riwayat');
     }
 
-    /**
-     * Riwayat seluruh pemasukan dengan filter rentang tanggal dan metode bayar.
-     */
-    public function riwayat(Request $request)
+    public function riwayat(Request $request): View
     {
-        $this->authorizeRole();
+        $search = trim((string) $request->input('search', ''));
 
         $query = Pemasukan::with('user')
-            ->withCount('details')
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('catatan', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
+                });
+            })
+            ->when($request->filled('dari'), fn ($q) => $q->whereDate('tanggal', '>=', $request->input('dari')))
+            ->when($request->filled('sampai'), fn ($q) => $q->whereDate('tanggal', '<=', $request->input('sampai')))
+            ->when(
+                $request->input('status', '') !== '' && in_array($request->input('status'), Pemasukan::STATUSES, true),
+                fn ($q) => $q->where('status', $request->input('status'))
+            )
             ->orderByDesc('tanggal')
             ->orderByDesc('id');
 
-        if ($request->filled('dari')) {
-            $query->whereDate('tanggal', '>=', $request->dari);
-        }
-        if ($request->filled('sampai')) {
-            $query->whereDate('tanggal', '<=', $request->sampai);
-        }
-        if ($request->filled('metode_bayar') && in_array($request->metode_bayar, [
-            Pemasukan::METODE_TUNAI,
-            Pemasukan::METODE_TRANSFER,
-            Pemasukan::METODE_QRIS,
-        ])) {
-            $query->where('metode_bayar', $request->metode_bayar);
-        }
-
-        $totalPeriode  = (clone $query)->sum('total_pemasukan');
+        $totalNominal = (clone $query)->sum('nominal');
         $pemasukanList = $query->paginate(10)->withQueryString();
+        $statusList = Pemasukan::daftarStatus();
 
-        return view('pemilik.pemasukan.riwayat', compact('pemasukanList', 'totalPeriode'));
+        return view('pemilik.pemasukan.riwayat', compact('pemasukanList', 'totalNominal', 'statusList', 'search'));
     }
 
-    /**
-     * Form catat pemasukan baru.
-     */
-    public function create()
+    public function create(): View
     {
-        $this->authorizeRole();
-
         return view('pemilik.pemasukan.create');
     }
 
-    /**
-     * Simpan pemasukan baru beserta rincian barangnya.
-     */
-    public function store(StorePemasukanRequest $request)
+    public function store(StorePemasukanRequest $request): RedirectResponse
     {
-        $details = collect($request->validated()['details'])->map(function ($item) {
-            $subtotal = (float) $item['qty'] * (float) $item['harga_satuan'];
+        $pemasukan = Pemasukan::create([
+            'tanggal' => $request->validated('tanggal'),
+            'user_id' => $request->user()->id,
+            'nominal' => $request->validated('nominal'),
+            'status' => Pemasukan::STATUS_DIAJUKAN,
+            'catatan' => $request->validated('catatan'),
+        ]);
 
-            return [
-                'nama_barang'  => $item['nama_barang'],
-                'satuan'       => $item['satuan'],
-                'qty'          => $item['qty'],
-                'harga_satuan' => $item['harga_satuan'],
-                'subtotal'     => $subtotal,
-            ];
-        });
+        LogAktivitas::catat(
+            'Catat Pemasukan',
+            "Mencatat pemasukan tanggal {$pemasukan->tanggal->format('d-m-Y')} sebesar Rp ".number_format((float) $pemasukan->nominal, 0, ',', '.').'.',
+            $pemasukan
+        );
 
-        $totalPemasukan = $details->sum('subtotal');
-
-        DB::transaction(function () use ($request, $details, $totalPemasukan) {
-            $pemasukan = Pemasukan::create([
-                'tanggal'         => $request->tanggal,
-                'user_id'         => auth()->id(),
-                'metode_bayar'    => $request->metode_bayar,
-                'total_pemasukan' => $totalPemasukan,
-                'catatan'         => $request->catatan,
-            ]);
-
-            $pemasukan->details()->createMany($details->toArray());
-        });
-
-        return redirect()->route('pemilik.pemasukan.index', ['tanggal' => $request->tanggal])
-            ->with('success', 'Data pemasukan berhasil disimpan.');
+        return redirect()
+            ->route('pemasukan.riwayat')
+            ->with('success', 'Pemasukan berhasil disimpan.');
     }
 
-    /**
-     * Detail satu transaksi pemasukan beserta seluruh rincian barangnya.
-     */
-    public function show(Pemasukan $pemasukan)
+    public function show(Pemasukan $pemasukan): View
     {
-        $this->authorizeRole();
-
-        $pemasukan->load('details', 'user');
+        $pemasukan->load('user');
 
         return view('pemilik.pemasukan.show', compact('pemasukan'));
     }
 
-/**
-     * Form ubah data pemasukan.
-     */
-    public function edit(Pemasukan $pemasukan)
+    public function edit(Pemasukan $pemasukan): View
     {
-        $this->authorizeRole();
-
-        $pemasukan->load('details');
+        if (! $pemasukan->bisaDiubah()) {
+            abort(403, 'Data pemasukan yang sudah diproses tidak dapat diubah.');
+        }
 
         return view('pemilik.pemasukan.edit', compact('pemasukan'));
     }
 
-    /**
-     * Perbarui data pemasukan beserta rincian barangnya.
-     */
-    public function update(UpdatePemasukanRequest $request, Pemasukan $pemasukan)
+    public function update(UpdatePemasukanRequest $request, Pemasukan $pemasukan): RedirectResponse
     {
-        $details = collect($request->validated()['details'])->map(function ($item) {
-            $subtotal = (float) $item['qty'] * (float) $item['harga_satuan'];
+        $pemasukan->update($request->safe()->only(['tanggal', 'nominal', 'catatan']));
 
-            return [
-                'nama_barang'  => $item['nama_barang'],
-                'satuan'       => $item['satuan'],
-                'qty'          => $item['qty'],
-                'harga_satuan' => $item['harga_satuan'],
-                'subtotal'     => $subtotal,
-            ];
-        });
+        LogAktivitas::catat(
+            'Ubah Pemasukan',
+            "Mengubah data pemasukan tanggal {$pemasukan->tanggal->format('d-m-Y')} menjadi Rp ".number_format((float) $pemasukan->nominal, 0, ',', '.').'.',
+            $pemasukan
+        );
 
-        $totalPemasukan = $details->sum('subtotal');
-
-        DB::transaction(function () use ($request, $pemasukan, $details, $totalPemasukan) {
-            $pemasukan->update([
-                'tanggal'         => $request->tanggal,
-                'metode_bayar'    => $request->metode_bayar,
-                'total_pemasukan' => $totalPemasukan,
-                'catatan'         => $request->catatan,
-            ]);
-
-            $pemasukan->details()->delete();
-            $pemasukan->details()->createMany($details->toArray());
-        });
-
-        return redirect()->route('pemilik.pemasukan.show', $pemasukan)
-            ->with('success', 'Data pemasukan berhasil diperbarui.');
+        return redirect()
+            ->route('pemasukan.show', $pemasukan)
+            ->with('success', 'Pemasukan berhasil diperbarui.');
     }
 
-    // Helper 
-
-    private function authorizeRole(): void
+    public function updateStatus(UpdateStatusPemasukanRequest $request, Pemasukan $pemasukan): RedirectResponse
     {
-        if (! auth()->user()?->hasRole('pemilik_toko')) {
-            abort(403, 'Akses Ditolak: Halaman ini hanya untuk Pemilik Toko.');
+        $statusLama = $pemasukan->status;
+        $statusBaru = $request->validated('status');
+
+        $pemasukan->update(['status' => $statusBaru]);
+
+        $daftarStatus = Pemasukan::daftarStatus();
+        $labelLama = $daftarStatus[$statusLama] ?? $statusLama;
+        $labelBaru = $daftarStatus[$statusBaru] ?? $statusBaru;
+
+        LogAktivitas::catat(
+            'Ubah Status Pemasukan',
+            "Mengubah status pemasukan tanggal {$pemasukan->tanggal->format('d-m-Y')} dari {$labelLama} menjadi {$labelBaru}.",
+            $pemasukan
+        );
+
+        // Kirim notifikasi ke pencatat pemasukan, kecuali pencatat sama dengan pengubah status
+        if ($pemasukan->user && $pemasukan->user_id !== $request->user()->id) {
+            $pemasukan->user->notify(
+                new StatusPemasukanBerubahNotification($pemasukan, $statusLama, $statusBaru)
+            );
         }
+
+        return redirect()
+            ->route('pemasukan.show', $pemasukan)
+            ->with('success', 'Status berhasil diubah menjadi '.$pemasukan->labelStatus().'.');
+    }
+
+    public function log(Request $request): View
+    {
+        $logs = LogAktivitas::with('user')
+            ->when($request->filled('dari'), fn ($q) => $q->whereDate('created_at', '>=', $request->input('dari')))
+            ->when($request->filled('sampai'), fn ($q) => $q->whereDate('created_at', '<=', $request->input('sampai')))
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('pemilik.pemasukan.log', compact('logs'));
+    }
+
+    public function bacaNotifikasi(Request $request): RedirectResponse
+    {
+        $request->user()->unreadNotifications->markAsRead();
+
+        return back()->with('success', 'Semua notifikasi telah ditandai sudah dibaca.');
     }
 }
