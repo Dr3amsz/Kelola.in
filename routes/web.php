@@ -3,9 +3,10 @@
 use App\Http\Controllers\Admin\RoleAccessController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\ProfileController;
+use App\Models\Pemasukan;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Pemilik\RorisController;
 
 /*
 |--------------------------------------------------------------------------
@@ -15,7 +16,7 @@ use App\Http\Controllers\Pemilik\RorisController;
 
 // Halaman utama: jika belum login arahkan ke login, jika sudah login arahkan sesuai role
 Route::get('/', function () {
-    if (!Auth::check()) {
+    if (! Auth::check()) {
         return redirect()->route('login');
     }
 
@@ -30,7 +31,7 @@ Route::get('/', function () {
 });
 
 // 1. Modul Autentikasi & Hak Akses (Fadilah)
-require __DIR__ . '/modules/auth.php';
+require __DIR__.'/modules/auth.php';
 
 // 2. Rute Terproteksi Sesi (Harus Login)
 Route::middleware(['auth'])->group(function () {
@@ -45,19 +46,19 @@ Route::middleware(['auth'])->group(function () {
     // -------------------------------------------------------------
     Route::middleware(['role:admin'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard', function () {
-            $totalUsers = \App\Models\User::count();
-            $activeUsers = \App\Models\User::where('is_active', true)->count();
-            $inactiveUsers = \App\Models\User::where('is_active', false)->count();
+            $totalUsers = User::count();
+            $activeUsers = User::where('is_active', true)->count();
+            $inactiveUsers = User::where('is_active', false)->count();
 
             // Ringkasan sistem: jumlah user per peran (Admin, Pemilik Toko, Karyawan)
             $roleCounts = [
-                'admin' => \App\Models\User::whereHas('role', fn($q) => $q->where('slug', 'admin'))->count(),
-                'pemilik_toko' => \App\Models\User::whereHas('role', fn($q) => $q->where('slug', 'pemilik_toko'))->count(),
-                'karyawan' => \App\Models\User::whereHas('role', fn($q) => $q->where('slug', 'karyawan'))->count(),
+                'admin' => User::whereHas('role', fn ($q) => $q->where('slug', 'admin'))->count(),
+                'pemilik_toko' => User::whereHas('role', fn ($q) => $q->where('slug', 'pemilik_toko'))->count(),
+                'karyawan' => User::whereHas('role', fn ($q) => $q->where('slug', 'karyawan'))->count(),
             ];
 
             // Aktivitas terbaru: 5 user yang terakhir dibuat
-            $recentUsers = \App\Models\User::with('role')->latest()->take(5)->get();
+            $recentUsers = User::with('role')->latest()->take(5)->get();
 
             return view('dashboard.admin', compact(
                 'totalUsers',
@@ -78,16 +79,31 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/hak-akses/{user}', [RoleAccessController::class, 'update'])->name('hak-akses.update');
     });
 
-    // -------------------------------------------------------------
-    // RUTE KHUSUS ROLE PEMILIK TOKO (Eksekutif & Laporan)
-    // -------------------------------------------------------------
+    // Rute Pemilik Toko
     Route::middleware(['role:pemilik_toko'])->prefix('pemilik')->name('pemilik.')->group(function () {
         Route::get('/dashboard', function () {
-            // Data Pemasukan untuk Dashboard Pemilik (Immanuel)
-            $pemasukanHariIni = \App\Models\Pemasukan::whereDate('tanggal', today())->sum('total_pemasukan');
-            $totalTransaksiHariIni = \App\Models\Pemasukan::whereDate('tanggal', today())->count();
-            $riwayatPemasukan = \App\Models\Pemasukan::with('user')
-                ->withCount('details')
+            $pemasukanHariIni = Pemasukan::whereDate('tanggal', today())->sum('nominal');
+            $totalPemasukanHariIni = Pemasukan::whereDate('tanggal', today())->count();
+
+            $statusAggregates = Pemasukan::selectRaw('status, COUNT(*) as jumlah, COALESCE(SUM(nominal), 0) as total')
+                ->groupBy('status')
+                ->get()
+                ->keyBy('status');
+
+            $ringkasanStatus = collect(Pemasukan::daftarStatus())
+                ->map(function (string $label, string $status) use ($statusAggregates): array {
+                    $row = $statusAggregates->get($status);
+
+                    return [
+                        'status' => $status,
+                        'label' => $label,
+                        'jumlah' => (int) ($row->jumlah ?? 0),
+                        'total' => (float) ($row->total ?? 0),
+                    ];
+                })
+                ->all();
+
+            $riwayatPemasukan = Pemasukan::with('user')
                 ->orderByDesc('tanggal')
                 ->orderByDesc('id')
                 ->take(5)
@@ -95,27 +111,63 @@ Route::middleware(['auth'])->group(function () {
 
             return view('dashboard.pemilik', compact(
                 'pemasukanHariIni',
-                'totalTransaksiHariIni',
+                'totalPemasukanHariIni',
+                'ringkasanStatus',
                 'riwayatPemasukan'
             ));
         })->name('dashboard');
 
         // Modul RORIS (Nadrina)
-        require __DIR__ . '/modules/roris.php';
-
-        // Modul Pemasukan Harian (Immanuel)
-        require __DIR__ . '/modules/pemasukan.php';
+        require __DIR__.'/modules/roris.php';
     });
 
-    // -------------------------------------------------------------
-    // RUTE KHUSUS ROLE KARYAWAN (Kasir & Operasional)
-    // -------------------------------------------------------------
+    // Modul Pemasukan Harian — Immanuel (Pemilik Toko & Karyawan)
+    Route::middleware(['role:pemilik_toko,karyawan'])
+        ->prefix('pemasukan')
+        ->name('pemasukan.')
+        ->group(function () {
+            require __DIR__.'/modules/pemasukan.php';
+        });
+
+    // Rute Karyawan
     Route::middleware(['role:karyawan'])->prefix('karyawan')->name('karyawan.')->group(function () {
         Route::get('/dashboard', function () {
-            return view('dashboard.karyawan');
+            $userId = Auth::id();
+
+            $pemasukanHariIni = Pemasukan::where('user_id', $userId)
+                ->whereDate('tanggal', today())
+                ->sum('nominal');
+            $jumlahPemasukanHariIni = Pemasukan::where('user_id', $userId)
+                ->whereDate('tanggal', today())
+                ->count();
+
+            $statusAggregates = Pemasukan::where('user_id', $userId)
+                ->selectRaw('status, COUNT(*) as jumlah, COALESCE(SUM(nominal), 0) as total')
+                ->groupBy('status')
+                ->get()
+                ->keyBy('status');
+
+            $ringkasanStatus = collect(Pemasukan::daftarStatus())
+                ->map(function (string $label, string $status) use ($statusAggregates): array {
+                    $row = $statusAggregates->get($status);
+
+                    return [
+                        'status' => $status,
+                        'label' => $label,
+                        'jumlah' => (int) ($row->jumlah ?? 0),
+                        'total' => (float) ($row->total ?? 0),
+                    ];
+                })
+                ->all();
+
+            return view('dashboard.karyawan', compact(
+                'pemasukanHariIni',
+                'jumlahPemasukanHariIni',
+                'ringkasanStatus'
+            ));
         })->name('dashboard');
     });
 
-    require __DIR__ . '/modules/barang.php';
+    require __DIR__.'/modules/barang.php';
 
 });
