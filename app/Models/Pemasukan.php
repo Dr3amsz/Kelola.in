@@ -2,63 +2,114 @@
 
 namespace App\Models;
 
+use Database\Factories\PemasukanFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Pemasukan extends Model
 {
+    /** @use HasFactory<PemasukanFactory> */
+    use HasFactory;
+
     protected $table = 'pemasukan_harian';
+
+    public const STATUS_DIAJUKAN = 'diajukan';
+
+    public const STATUS_DIPROSES = 'diproses';
+
+    public const STATUS_SELESAI = 'selesai';
+
+    public const STATUS_DITOLAK = 'ditolak';
+
+    /** @var list<string> */
+    public const STATUSES = [
+        self::STATUS_DIAJUKAN,
+        self::STATUS_DIPROSES,
+        self::STATUS_SELESAI,
+        self::STATUS_DITOLAK,
+    ];
 
     protected $fillable = [
         'tanggal',
         'user_id',
-        'metode_bayar',
-        'total_pemasukan',
+        'nominal',
+        'status',
         'catatan',
     ];
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'status' => self::STATUS_DIAJUKAN,
+    ];
+
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
-            'tanggal'         => 'date',
-            'total_pemasukan' => 'decimal:2',
+            'tanggal' => 'date',
+            'nominal' => 'decimal:2',
         ];
     }
 
-    // Konstanta Metode Bayar 
-
-    const METODE_TUNAI    = 'tunai';
-    const METODE_TRANSFER = 'transfer';
-    const METODE_QRIS     = 'qris';
-
-    public function labelMetode(): string
+    /**
+     * Daftar seluruh status yang tersedia beserta labelnya.
+     *
+     * @return array<string, string>
+     */
+    public static function daftarStatus(): array
     {
-        return match ($this->metode_bayar) {
-            self::METODE_TRANSFER => 'Transfer',
-            self::METODE_QRIS     => 'QRIS',
-            default               => 'Tunai',
+        return [
+            self::STATUS_DIAJUKAN => 'Diajukan',
+            self::STATUS_DIPROSES => 'Diproses',
+            self::STATUS_SELESAI => 'Selesai',
+            self::STATUS_DITOLAK => 'Ditolak',
+        ];
+    }
+
+    public function labelStatus(): string
+    {
+        return self::daftarStatus()[$this->status] ?? 'Diajukan';
+    }
+
+    public function badgeStatusClass(): string
+    {
+        return match ($this->status) {
+            self::STATUS_DIPROSES => 'bg-blue-50 text-blue-700',
+            self::STATUS_SELESAI => 'bg-emerald-50 text-emerald-700',
+            self::STATUS_DITOLAK => 'bg-rose-50 text-rose-700',
+            default => 'bg-amber-50 text-amber-700',
         };
     }
 
-    public function badgeMetodeClass(): string
+    /**
+     * Daftar status tujuan yang valid dari status saat ini.
+     *
+     * @return list<string>
+     */
+    public function statusBerikutnya(): array
     {
-        return match ($this->metode_bayar) {
-            self::METODE_TRANSFER => 'bg-indigo-50 text-indigo-700',
-            self::METODE_QRIS     => 'bg-emerald-50 text-emerald-700',
-            default               => 'bg-blue-50 text-blue-700',
+        return match ($this->status) {
+            self::STATUS_DIAJUKAN => [self::STATUS_DIPROSES, self::STATUS_DITOLAK],
+            self::STATUS_DIPROSES => [self::STATUS_SELESAI, self::STATUS_DITOLAK],
+            default => [],
         };
     }
 
-    // Relasi 
+    public function bisaPindahKe(string $status): bool
+    {
+        return in_array($status, $this->statusBerikutnya(), true);
+    }
+
+    public function bisaDiubah(): bool
+    {
+        return $this->status === self::STATUS_DIAJUKAN;
+    }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
-    }
-
-    public function details(): HasMany
-    {
-        return $this->hasMany(DetailPemasukan::class, 'pemasukan_harian_id');
     }
 }
