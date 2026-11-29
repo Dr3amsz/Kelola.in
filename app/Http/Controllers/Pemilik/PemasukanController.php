@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePemasukanRequest;
 use App\Http\Requests\UpdatePemasukanRequest;
 use App\Http\Requests\UpdateStatusPemasukanRequest;
+use App\Models\LogAktivitas;
 use App\Models\Pemasukan;
+use App\Notifications\StatusPemasukanBerubahNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -52,13 +54,19 @@ class PemasukanController extends Controller
 
     public function store(StorePemasukanRequest $request): RedirectResponse
     {
-        Pemasukan::create([
+        $pemasukan = Pemasukan::create([
             'tanggal' => $request->validated('tanggal'),
             'user_id' => $request->user()->id,
             'nominal' => $request->validated('nominal'),
             'status' => Pemasukan::STATUS_DIAJUKAN,
             'catatan' => $request->validated('catatan'),
         ]);
+
+        LogAktivitas::catat(
+            'Catat Pemasukan',
+            "Mencatat pemasukan tanggal {$pemasukan->tanggal->format('d-m-Y')} sebesar Rp ".number_format((float) $pemasukan->nominal, 0, ',', '.').'.',
+            $pemasukan
+        );
 
         return redirect()
             ->route('pemasukan.riwayat')
@@ -85,6 +93,12 @@ class PemasukanController extends Controller
     {
         $pemasukan->update($request->safe()->only(['tanggal', 'nominal', 'catatan']));
 
+        LogAktivitas::catat(
+            'Ubah Pemasukan',
+            "Mengubah data pemasukan tanggal {$pemasukan->tanggal->format('d-m-Y')} menjadi Rp ".number_format((float) $pemasukan->nominal, 0, ',', '.').'.',
+            $pemasukan
+        );
+
         return redirect()
             ->route('pemasukan.show', $pemasukan)
             ->with('success', 'Pemasukan berhasil diperbarui.');
@@ -92,10 +106,49 @@ class PemasukanController extends Controller
 
     public function updateStatus(UpdateStatusPemasukanRequest $request, Pemasukan $pemasukan): RedirectResponse
     {
-        $pemasukan->update(['status' => $request->validated('status')]);
+        $statusLama = $pemasukan->status;
+        $statusBaru = $request->validated('status');
+
+        $pemasukan->update(['status' => $statusBaru]);
+
+        $daftarStatus = Pemasukan::daftarStatus();
+        $labelLama = $daftarStatus[$statusLama] ?? $statusLama;
+        $labelBaru = $daftarStatus[$statusBaru] ?? $statusBaru;
+
+        LogAktivitas::catat(
+            'Ubah Status Pemasukan',
+            "Mengubah status pemasukan tanggal {$pemasukan->tanggal->format('d-m-Y')} dari {$labelLama} menjadi {$labelBaru}.",
+            $pemasukan
+        );
+
+        // Kirim notifikasi ke pencatat pemasukan, kecuali pencatat sama dengan pengubah status
+        if ($pemasukan->user && $pemasukan->user_id !== $request->user()->id) {
+            $pemasukan->user->notify(
+                new StatusPemasukanBerubahNotification($pemasukan, $statusLama, $statusBaru)
+            );
+        }
 
         return redirect()
             ->route('pemasukan.show', $pemasukan)
             ->with('success', 'Status berhasil diubah menjadi '.$pemasukan->labelStatus().'.');
+    }
+
+    public function log(Request $request): View
+    {
+        $logs = LogAktivitas::with('user')
+            ->when($request->filled('dari'), fn ($q) => $q->whereDate('created_at', '>=', $request->input('dari')))
+            ->when($request->filled('sampai'), fn ($q) => $q->whereDate('created_at', '<=', $request->input('sampai')))
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('pemilik.pemasukan.log', compact('logs'));
+    }
+
+    public function bacaNotifikasi(Request $request): RedirectResponse
+    {
+        $request->user()->unreadNotifications->markAsRead();
+
+        return back()->with('success', 'Semua notifikasi telah ditandai sudah dibaca.');
     }
 }

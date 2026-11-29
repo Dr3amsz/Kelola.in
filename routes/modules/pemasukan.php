@@ -10,6 +10,10 @@ Route::get('/', [PemasukanController::class, 'index'])->name('index');
 Route::get('/riwayat', [PemasukanController::class, 'riwayat'])->name('riwayat');
 Route::get('/tambah', [PemasukanController::class, 'create'])->name('create');
 Route::post('/', [PemasukanController::class, 'store'])->name('store');
+Route::post('/notifikasi/baca', [PemasukanController::class, 'bacaNotifikasi'])->name('notifikasi.baca');
+Route::get('/log', [PemasukanController::class, 'log'])
+    ->middleware('role:pemilik_toko')
+    ->name('log');
 Route::get('/{pemasukan}', [PemasukanController::class, 'show'])->name('show');
 Route::get('/{pemasukan}/edit', [PemasukanController::class, 'edit'])->name('edit');
 Route::put('/{pemasukan}', [PemasukanController::class, 'update'])->name('update');

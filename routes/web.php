@@ -109,11 +109,14 @@ Route::middleware(['auth'])->group(function () {
                 ->take(5)
                 ->get();
 
+            $notifikasiTerbaru = Auth::user()->notifications()->latest()->take(5)->get();
+
             return view('dashboard.pemilik', compact(
                 'pemasukanHariIni',
                 'totalPemasukanHariIni',
                 'ringkasanStatus',
-                'riwayatPemasukan'
+                'riwayatPemasukan',
+                'notifikasiTerbaru'
             ));
         })->name('dashboard');
 
@@ -160,10 +163,13 @@ Route::middleware(['auth'])->group(function () {
                 })
                 ->all();
 
+            $notifikasiTerbaru = Auth::user()->notifications()->latest()->take(5)->get();
+
             return view('dashboard.karyawan', compact(
                 'pemasukanHariIni',
                 'jumlahPemasukanHariIni',
-                'ringkasanStatus'
+                'ringkasanStatus',
+                'notifikasiTerbaru'
             ));
         })->name('dashboard');
     });
