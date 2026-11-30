@@ -22,7 +22,6 @@
         </div>
     </div>
 
-    <!-- Ringkasan Pemasukan Hari Ini & Akses Cepat -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-7">
         <div
             class="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm hover:shadow-md transition flex items-center gap-4">
