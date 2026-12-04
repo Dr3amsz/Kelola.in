@@ -38,6 +38,7 @@
     @endphp
 
     <form method="POST" action="{{ route('pemasukan.update', $pemasukan) }}"
+          enctype="multipart/form-data"
           onsubmit="return confirm('Simpan perubahan data pemasukan ini?')">
         @csrf
         @method('PUT')
@@ -87,6 +88,36 @@
                     <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
                 @enderror
             </div>
+
+            {{-- Bukti Gambar --}}
+            <div>
+                <label for="bukti_gambar" class="text-xs font-semibold text-slate-600 block mb-1.5">
+                    Bukti Gambar <span class="font-normal text-slate-400">(Opsional &middot; JPG, PNG, WebP &middot; maks. 2 MB)</span>
+                </label>
+
+                {{-- Tampilkan gambar yang sudah ada --}}
+                @if ($pemasukan->bukti_gambar)
+                    <div class="mb-3 flex items-center gap-3">
+                        <img src="{{ asset('storage/' . $pemasukan->bukti_gambar) }}"
+                             alt="Bukti pemasukan"
+                             class="h-20 w-20 object-cover rounded-xl border border-slate-200">
+                        <span class="text-xs text-slate-500">Gambar saat ini. Unggah gambar baru untuk menggantinya.</span>
+                    </div>
+                @endif
+
+                <input type="file" id="bukti_gambar" name="bukti_gambar"
+                       accept="image/jpeg,image/png,image/webp"
+                       onchange="previewBukti(this)"
+                       class="w-full rounded-xl border border-slate-300 text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-l-xl file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 focus:border-blue-500 focus:ring-blue-500 @error('bukti_gambar') border-rose-400 @enderror">
+                <div id="bukti-preview-wrap" class="mt-3 hidden">
+                    <p class="text-xs text-slate-500 mb-1.5">Preview gambar baru:</p>
+                    <img id="bukti-preview" src="" alt="Preview gambar baru"
+                         class="h-32 w-32 object-cover rounded-xl border border-slate-200">
+                </div>
+                @error('bukti_gambar')
+                    <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                @enderror
+            </div>
         </div>
 
         <div class="flex justify-end gap-3">
@@ -101,4 +132,22 @@
         </div>
     </form>
 </div>
+
+<script>
+function previewBukti(input) {
+    const wrap = document.getElementById('bukti-preview-wrap');
+    const img  = document.getElementById('bukti-preview');
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            img.src = e.target.result;
+            wrap.classList.remove('hidden');
+        };
+        reader.readAsDataURL(input.files[0]);
+    } else {
+        img.src = '';
+        wrap.classList.add('hidden');
+    }
+}
+</script>
 @endsection

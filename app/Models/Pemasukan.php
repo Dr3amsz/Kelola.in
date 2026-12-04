@@ -36,6 +36,7 @@ class Pemasukan extends Model
         'nominal',
         'status',
         'catatan',
+        'bukti_gambar',
     ];
 
     /** @var array<string, mixed> */

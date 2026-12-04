@@ -24,6 +24,7 @@ class UpdatePemasukanRequest extends FormRequest
             'tanggal' => ['required', 'date', 'date_format:Y-m-d'],
             'nominal' => ['required', 'numeric', 'min:1'],
             'catatan' => ['nullable', 'string', 'max:1000'],
+            'bukti_gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
 
@@ -38,6 +39,9 @@ class UpdatePemasukanRequest extends FormRequest
             'nominal.min' => 'Nominal minimal Rp 1.',
             'catatan.string' => 'Catatan harus berupa teks.',
             'catatan.max' => 'Catatan maksimal 1000 karakter.',
+            'bukti_gambar.image' => 'File yang diunggah harus berupa gambar.',
+            'bukti_gambar.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WebP.',
+            'bukti_gambar.max' => 'Ukuran gambar maksimal 2 MB.',
         ];
     }
 }
