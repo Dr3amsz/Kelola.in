@@ -92,6 +92,16 @@
                 <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Catatan</p>
                 <p class="text-sm text-slate-700 whitespace-pre-line">{{ $pemasukan->catatan ?: '-' }}</p>
             </div>
+            @if ($pemasukan->bukti_gambar)
+                <div class="sm:col-span-2">
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Bukti Gambar</p>
+                    <a href="{{ asset('storage/' . $pemasukan->bukti_gambar) }}" target="_blank" rel="noopener noreferrer" class="inline-block">
+                        <img src="{{ asset('storage/' . $pemasukan->bukti_gambar) }}"
+                             alt="Bukti pemasukan"
+                             class="max-h-64 rounded-xl border border-slate-200 object-contain hover:opacity-90 transition">
+                    </a>
+                </div>
+            @endif
         </div>
     </div>
 

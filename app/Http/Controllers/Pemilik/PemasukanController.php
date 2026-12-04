@@ -11,6 +11,7 @@ use App\Models\Pemasukan;
 use App\Notifications\StatusPemasukanBerubahNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class PemasukanController extends Controller
@@ -54,12 +55,18 @@ class PemasukanController extends Controller
 
     public function store(StorePemasukanRequest $request): RedirectResponse
     {
+        $buktiPath = null;
+        if ($request->hasFile('bukti_gambar')) {
+            $buktiPath = $request->file('bukti_gambar')->store('bukti-pemasukan', 'public');
+        }
+
         $pemasukan = Pemasukan::create([
             'tanggal' => $request->validated('tanggal'),
             'user_id' => $request->user()->id,
             'nominal' => $request->validated('nominal'),
             'status' => Pemasukan::STATUS_DIAJUKAN,
             'catatan' => $request->validated('catatan'),
+            'bukti_gambar' => $buktiPath,
         ]);
 
         LogAktivitas::catat(
@@ -91,7 +98,17 @@ class PemasukanController extends Controller
 
     public function update(UpdatePemasukanRequest $request, Pemasukan $pemasukan): RedirectResponse
     {
-        $pemasukan->update($request->safe()->only(['tanggal', 'nominal', 'catatan']));
+        $data = $request->safe()->only(['tanggal', 'nominal', 'catatan']);
+
+        if ($request->hasFile('bukti_gambar')) {
+            // Hapus gambar lama jika ada
+            if ($pemasukan->bukti_gambar) {
+                Storage::disk('public')->delete($pemasukan->bukti_gambar);
+            }
+            $data['bukti_gambar'] = $request->file('bukti_gambar')->store('bukti-pemasukan', 'public');
+        }
+
+        $pemasukan->update($data);
 
         LogAktivitas::catat(
             'Ubah Pemasukan',
