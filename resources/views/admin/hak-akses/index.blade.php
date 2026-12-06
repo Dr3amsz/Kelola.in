@@ -10,15 +10,7 @@
         <h2 class="text-xl font-bold tracking-tight text-ink sm:text-2xl">Manajemen Hak Akses & Peran Pengguna</h2>
         <p class="mt-1 text-sm text-slate-500">Tetapkan dan ubah wewenang aktor sistem: Admin, Pemilik Toko, atau Karyawan.</p>
     </div>
-    <!-- <a
-            href="{{ route('admin.users.index') }}"
-            class="admin-btn admin-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-[10px] bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-dark active:bg-brand-active"
-        >
-            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-            </svg>
-            <span>Lihat Manajemen User</span>
-        </a> -->
+
 </div>
 
 @if (session('success'))
@@ -149,7 +141,7 @@
                                     <span class="rounded-md bg-brand/10 px-1.5 py-0.5 text-[10px] font-semibold text-brand">Anda</span>
                                     @endif
                                 </span>
-                                <span class="block text-xs text-slate-400">@{{ $user->username }}</span>
+                                <span class="block text-xs text-slate-400">{{ $user->username }}</span>
                             </span>
                         </div>
                     </td>
