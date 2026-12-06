@@ -3,162 +3,177 @@
 @section('title', 'Laporan RORIS')
 
 @section('content')
-    <div class="max-w-5xl mx-auto relative -top-4">
-
-        {{-- Header --}}
-        <div class="mb-6">
-            <h1 class="text-xl font-bold text-[#0F2B5C]">Laporan RORIS</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Rekap pengecekan stok opname per periode.</p>
+    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800">Laporan RORIS</h1>
+                <p class="text-sm text-slate-500 mt-1">Rekap pengecekan stok opname (RORIS), nilai modal, dan pendapatan toko.</p>
+            </div>
+            <a href="{{ route('pemilik.roris.laporan.excel', request()->only(['search', 'dari', 'sampai', 'status_nilai'])) }}"
+               class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span>Export Excel</span>
+            </a>
         </div>
 
-        {{-- Form Filter Periode --}}
-        <form method="GET" action="{{ route('pemilik.roris.laporan') }}"
-            class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 mb-6">
-            <h2 class="text-sm font-bold text-slate-700 mb-4">Pilih Periode</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Modal</p>
+                <p class="text-2xl font-bold text-slate-800 mt-1">Rp {{ number_format($totalModal, 0, ',', '.') }}</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm">
+                <p class="text-xs font-medium uppercase tracking-wider text-emerald-600">Total Pendapatan</p>
+                <p class="text-2xl font-bold text-emerald-700 mt-1">Rp {{ number_format($totalPendapatan, 0, ',', '.') }}</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border {{ $nilaiRoris >= 0 ? 'border-emerald-200' : 'border-rose-200' }} shadow-sm">
+                <p class="text-xs font-medium uppercase tracking-wider {{ $nilaiRoris >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">Nilai RORIS</p>
+                <p class="text-2xl font-bold {{ $nilaiRoris >= 0 ? 'text-emerald-700' : 'text-rose-700' }} mt-1">
+                    Rp {{ number_format($nilaiRoris, 0, ',', '.') }}
+                </p>
+            </div>
+        </div>
 
-            @if (!empty($errors))
-                <div class="mb-4 px-4 py-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm rounded-xl">
-                    @foreach ($errors as $e)
+        @if (!empty($errors) || session('errors'))
+            <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                @foreach ($errors as $e)
+                    <p>{{ $e }}</p>
+                @endforeach
+                @if (session('errors'))
+                    @foreach (session('errors')->all() as $e)
                         <p>{{ $e }}</p>
                     @endforeach
-                </div>
-            @endif
-
-            <div class="flex flex-wrap items-end gap-4">
-                <div>
-                    <label class="text-xs font-semibold text-slate-600 block mb-1.5">
-                        Tanggal Awal <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="date" name="dari" value="{{ request('dari') }}"
-                        class="border border-slate-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-                </div>
-                <div>
-                    <label class="text-xs font-semibold text-slate-600 block mb-1.5">
-                        Tanggal Akhir <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="date" name="sampai" value="{{ request('sampai') }}"
-                        class="border border-slate-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-                </div>
-                <button type="submit"
-                    class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition">
-                    Tampilkan
-                </button>
-            </div>
-        </form>
-
-        @if ($validated)
-            {{-- Tombol Ekspor --}}
-            <div class="flex justify-end gap-3 mb-4">
-                <a href="{{ route('pemilik.roris.laporan.excel', ['dari' => request('dari'), 'sampai' => request('sampai')]) }}"
-                    class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Ekspor Excel
-                </a>
-            </div>
-
-            {{-- Ringkasan Total --}}
-            @if ($rorisList->isNotEmpty())
-                <div class="grid grid-cols-3 gap-4 mb-5">
-                    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 text-center">
-                        <p class="text-xs text-slate-500 mb-1">Total Modal</p>
-                        <p class="text-lg font-bold text-slate-800">
-                            Rp {{ number_format($totalModal, 0, ',', '.') }}
-                        </p>
-                    </div>
-                    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 text-center">
-                        <p class="text-xs text-slate-500 mb-1">Total Pendapatan</p>
-                        <p class="text-lg font-bold text-slate-800">
-                            Rp {{ number_format($totalPendapatan, 0, ',', '.') }}
-                        </p>
-                    </div>
-                    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 text-center">
-                        <p class="text-xs text-slate-500 mb-1">Nilai RORIS</p>
-                        <p class="text-lg font-bold {{ $nilaiRoris >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">
-                            Rp {{ number_format($nilaiRoris, 0, ',', '.') }}
-                        </p>
-                    </div>
-                </div>
-            @endif
-
-            {{-- Tabel Rekap --}}
-            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                @if ($rorisList->isEmpty())
-                    <div class="py-16 text-center text-slate-400">
-                        <p class="text-sm font-medium">Tidak ada data RORIS pada periode yang dipilih.</p>
-                    </div>
-                @else
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-sm">
-                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase tracking-wider">
-                                <tr>
-                                    <th class="px-5 py-3 text-left">No. RORIS</th>
-                                    <th class="px-5 py-3 text-left">Tanggal</th>
-                                    <th class="px-5 py-3 text-left">Dibuat Oleh</th>
-                                    <th class="px-5 py-3 text-right">Total Modal</th>
-                                    <th class="px-5 py-3 text-right">Total Pendapatan</th>
-                                    <th class="px-5 py-3 text-right">Nilai RORIS</th>
-                                    <th class="px-5 py-3 text-center">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-50">
-                                @foreach ($rorisList as $r)
-                                    <tr class="hover:bg-slate-50/60 transition">
-                                        <td class="px-5 py-3 font-mono text-sm font-semibold text-slate-700">
-                                            #RORIS-{{ str_pad($r->id, 4, '0', STR_PAD_LEFT) }}
-                                        </td>
-                                        <td class="px-5 py-3 font-semibold text-slate-800">
-                                            {{ $r->tanggal->format('d-m-Y') }}
-                                        </td>
-                                        <td class="px-5 py-3 text-slate-600">{{ $r->user?->name ?? '-' }}</td>
-                                        <td class="px-5 py-3 text-right text-slate-700">
-                                            Rp {{ number_format($r->total_modal, 0, ',', '.') }}
-                                        </td>
-                                        <td class="px-5 py-3 text-right text-slate-700">
-                                            Rp {{ number_format($r->total_pendapatan, 0, ',', '.') }}
-                                        </td>
-                                        <td
-                                            class="px-5 py-3 text-right font-bold
-                                                                                                                        {{ $r->nilai_roris >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">
-                                            Rp {{ number_format($r->nilai_roris, 0, ',', '.') }}
-                                        </td>
-                                        <td class="px-5 py-3 text-center">
-                                            <a href="{{ route('pemilik.roris.show', $r) }}"
-                                                class="inline-flex items-center justify-center w-8 h-8 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg transition"
-                                                title="Lihat Detail">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
-                                                    viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                                </svg>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                            <tfoot class="bg-slate-50 font-bold text-sm border-t border-slate-200">
-                                <tr>
-                                    <td colspan="4" class="px-5 py-3 text-right text-slate-600">Total Keseluruhan</td>
-                                    <td class="px-5 py-3 text-right text-slate-800">
-                                        Rp {{ number_format($totalModal, 0, ',', '.') }}
-                                    </td>
-                                    <td class="px-5 py-3 text-right text-slate-800">
-                                        Rp {{ number_format($totalPendapatan, 0, ',', '.') }}
-                                    </td>
-                                    <td class="px-5 py-3 text-right {{ $nilaiRoris >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">
-                                        Rp {{ number_format($nilaiRoris, 0, ',', '.') }}
-                                    </td>
-                                    <td></td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
                 @endif
             </div>
         @endif
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-100">
+                <form method="GET" action="{{ route('pemilik.roris.laporan') }}" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                    <input type="text" name="search" value="{{ $search }}"
+                           placeholder="Cari no. RORIS, pembuat, atau catatan..."
+                           class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+
+                    <input type="date" name="dari" value="{{ $dari }}"
+                           aria-label="Tanggal Awal"
+                           title="Tanggal Awal"
+                           class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+
+                    <input type="date" name="sampai" value="{{ $sampai }}"
+                           aria-label="Tanggal Akhir"
+                           title="Tanggal Akhir"
+                           class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+
+                    <select name="status_nilai"
+                            class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="">Semua Nilai RORIS</option>
+                        <option value="surplus" {{ $statusNilai === 'surplus' ? 'selected' : '' }}>Surplus (&ge; 0)</option>
+                        <option value="minus" {{ $statusNilai === 'minus' ? 'selected' : '' }}>Minus (&lt; 0)</option>
+                    </select>
+
+                    <div class="flex gap-2">
+                        <button type="submit"
+                                class="flex-1 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl transition">
+                            Filter
+                        </button>
+                        @if ($search || $dari || $sampai || $statusNilai)
+                            <a href="{{ route('pemilik.roris.laporan') }}"
+                               class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition">
+                                Reset
+                            </a>
+                        @endif
+                    </div>
+                </form>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <th class="py-3.5 px-4 text-center">No</th>
+                            <th class="py-3.5 px-4">No. RORIS</th>
+                            <th class="py-3.5 px-4">Tanggal RORIS</th>
+                            <th class="py-3.5 px-4">Dibuat Oleh</th>
+                            <th class="py-3.5 px-4 text-center">Jumlah Item</th>
+                            <th class="py-3.5 px-4 text-right">Total Modal</th>
+                            <th class="py-3.5 px-4 text-right">Total Pendapatan</th>
+                            <th class="py-3.5 px-4 text-right">Nilai RORIS</th>
+                            <th class="py-3.5 px-4">Catatan</th>
+                            <th class="py-3.5 px-4 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+                        @forelse ($rorisList as $r)
+                            <tr class="hover:bg-slate-50/70 transition">
+                                <td class="py-3.5 px-4 text-center text-slate-500">
+                                    {{ $rorisList->firstItem() + $loop->index }}
+                                </td>
+                                <td class="py-3.5 px-4 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">
+                                    #RORIS-{{ str_pad((string) $r->id, 4, '0', STR_PAD_LEFT) }}
+                                </td>
+                                <td class="py-3.5 px-4 font-semibold text-slate-800 whitespace-nowrap">
+                                    {{ $r->tanggal->format('d-m-Y') }}
+                                </td>
+                                <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">
+                                    {{ $r->user?->name ?? '-' }}
+                                </td>
+                                <td class="py-3.5 px-4 text-center font-medium text-slate-700 whitespace-nowrap">
+                                    {{ number_format($r->details_count ?? 0, 0, ',', '.') }}
+                                </td>
+                                <td class="py-3.5 px-4 text-right text-slate-600 whitespace-nowrap">
+                                    Rp {{ number_format($r->total_modal, 0, ',', '.') }}
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-medium text-slate-800 whitespace-nowrap">
+                                    Rp {{ number_format($r->total_pendapatan, 0, ',', '.') }}
+                                </td>
+                                <td class="py-3.5 px-4 text-right font-semibold whitespace-nowrap {{ $r->nilai_roris >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                                    Rp {{ number_format($r->nilai_roris, 0, ',', '.') }}
+                                </td>
+                                <td class="py-3.5 px-4 text-slate-600 max-w-xs truncate" title="{{ $r->catatan ?: '-' }}">
+                                    {{ $r->catatan ?: '-' }}
+                                </td>
+                                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                    <a href="{{ route('pemilik.roris.show', $r) }}"
+                                       class="inline-flex items-center px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium rounded-lg transition">
+                                        Detail
+                                    </a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="10" class="py-8 px-4 text-center text-slate-400">
+                                    Data RORIS tidak ditemukan.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                    @if ($rorisList->isNotEmpty())
+                        <tfoot class="bg-slate-50 border-t border-slate-200 text-sm font-bold">
+                            <tr>
+                                <td colspan="5" class="py-3.5 px-4 text-right text-slate-600">Total Keseluruhan (Sesuai Filter)</td>
+                                <td class="py-3.5 px-4 text-right text-slate-800 whitespace-nowrap">
+                                    Rp {{ number_format($totalModal, 0, ',', '.') }}
+                                </td>
+                                <td class="py-3.5 px-4 text-right text-slate-800 whitespace-nowrap">
+                                    Rp {{ number_format($totalPendapatan, 0, ',', '.') }}
+                                </td>
+                                <td class="py-3.5 px-4 text-right whitespace-nowrap {{ $nilaiRoris >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                                    Rp {{ number_format($nilaiRoris, 0, ',', '.') }}
+                                </td>
+                                <td colspan="2"></td>
+                            </tr>
+                        </tfoot>
+                    @endif
+                </table>
+            </div>
+
+            @if ($rorisList->hasPages())
+                <div class="p-4 border-t border-slate-100">
+                    {{ $rorisList->links() }}
+                </div>
+            @endif
+        </div>
     </div>
 @endsection

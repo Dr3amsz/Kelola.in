@@ -2,52 +2,40 @@
 
 namespace App\Exports;
 
-use App\Models\Roris;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use Illuminate\Support\Collection;
-use Illuminate\Http\Request;
 
-class LaporanRorisExport implements FromCollection, WithHeadings, WithStyles, WithTitle, ShouldAutoSize
+class LaporanRorisExport implements FromCollection, ShouldAutoSize, WithHeadings, WithStyles, WithTitle
 {
+    private readonly LaporanRorisXlsxGenerator $generator;
+
     public function __construct(
-        private readonly string $dari,
-        private readonly string $sampai
+        ?string $search = null,
+        ?string $dari = null,
+        ?string $sampai = null,
+        ?string $statusNilai = null
     ) {
+        $this->generator = new LaporanRorisXlsxGenerator($search, $dari, $sampai, $statusNilai);
     }
 
     public function title(): string
     {
-        return 'Laporan RORIS';
+        return $this->generator->title();
     }
 
     public function collection(): Collection
     {
-        $rorisList = Roris::with('user')
-            ->whereDate('tanggal', '>=', $this->dari)
-            ->whereDate('tanggal', '<=', $this->sampai)
-            ->orderBy('tanggal')
-            ->get();
-
-        return $rorisList->map(fn($r, $i) => [
-            'No' => $i + 1,
-            'No. RORIS' => '#RORIS-' . str_pad($r->id, 4, '0', STR_PAD_LEFT),
-            'Tanggal' => $r->tanggal->format('d-m-Y'),
-            'Dibuat Oleh' => $r->user?->name ?? '-',
-            'Total Modal' => (float) $r->total_modal,
-            'Total Pendapatan' => (float) $r->total_pendapatan,
-            'Nilai RORIS' => (float) $r->nilai_roris,
-            'Catatan' => $r->catatan ?? '-',
-        ]);
+        return $this->generator->rows();
     }
 
     public function headings(): array
     {
-        return ['No', 'No. RORIS', 'Tanggal', 'Dibuat Oleh', 'Total Modal (Rp)', 'Total Pendapatan (Rp)', 'Nilai RORIS (Rp)', 'Catatan'];
+        return $this->generator->headings();
     }
 
     public function styles(Worksheet $sheet): array
