@@ -15,10 +15,10 @@
             <p class="text-base font-bold text-emerald-600">Rp {{ number_format($totalNominal, 0, ',', '.') }}</p>
         </div>
         @if (auth()->user()->hasRole('pemilik_toko'))
-        <a href="{{ route('pemasukan.log') }}"
+        <!-- <a href="{{ route('pemasukan.log') }}"
             class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition">
             Log Aktivitas
-        </a>
+        </a> -->
         @endif
 
     </div>
