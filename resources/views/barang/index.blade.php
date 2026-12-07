@@ -40,10 +40,10 @@
                 <form method="GET" action="{{ route('barang.index') }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <input type="text" name="search" value="{{ $search }}"
                            placeholder="Cari kode atau nama barang..."
-                           class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                           class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:ring-indigo-500">
 
                     <select name="kategori_satuan_id"
-                            class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="">Semua Satuan</option>
                         @foreach($satuans as $satuan)
                             <option value="{{ $satuan->id }}" {{ (string) $kategoriId === (string) $satuan->id ? 'selected' : '' }}>
@@ -53,7 +53,7 @@
                     </select>
 
                     <select name="status_stok"
-                            class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="">Semua Status Stok</option>
                         <option value="aman" {{ $statusStok === 'aman' ? 'selected' : '' }}>Stok Aman</option>
                         <option value="menipis" {{ $statusStok === 'menipis' ? 'selected' : '' }}>Stok Menipis</option>
@@ -146,4 +146,16 @@
             @endif
         </div>
     </div>
+
+    <style>
+        form input[type="text"],
+        form input[type="number"],
+        form select {
+            border: 1px solid #cbd5e1;
+            background-color: #ffffff;
+            color: #0f172a;
+            border-radius: 0.75rem;
+            padding: 0.5rem 0.875rem;
+        }
+    </style>
 @endsection
