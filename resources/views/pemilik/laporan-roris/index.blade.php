@@ -54,20 +54,20 @@
                 <form method="GET" action="{{ route('pemilik.roris.laporan') }}" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
                     <input type="text" name="search" value="{{ $search }}"
                            placeholder="Cari no. RORIS, pembuat, atau catatan..."
-                           class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                           class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500">
 
                     <input type="date" name="dari" value="{{ $dari }}"
                            aria-label="Tanggal Awal"
                            title="Tanggal Awal"
-                           class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                           class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500">
 
                     <input type="date" name="sampai" value="{{ $sampai }}"
                            aria-label="Tanggal Akhir"
                            title="Tanggal Akhir"
-                           class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                           class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500">
 
                     <select name="status_nilai"
-                            class="rounded-xl border-slate-300 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="">Semua Nilai RORIS</option>
                         <option value="surplus" {{ $statusNilai === 'surplus' ? 'selected' : '' }}>Surplus (&ge; 0)</option>
                         <option value="minus" {{ $statusNilai === 'minus' ? 'selected' : '' }}>Minus (&lt; 0)</option>
@@ -176,4 +176,16 @@
             @endif
         </div>
     </div>
+
+    <style>
+        form input[type="text"],
+        form input[type="date"],
+        form select {
+            border: 1px solid #cbd5e1;
+            background-color: #ffffff;
+            color: #0f172a;
+            border-radius: 0.75rem;
+            padding: 0.5rem 0.875rem;
+        }
+    </style>
 @endsection

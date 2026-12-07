@@ -10,7 +10,6 @@
         <h2 class="text-xl font-bold tracking-tight text-ink sm:text-2xl">Manajemen Hak Akses & Peran Pengguna</h2>
         <p class="mt-1 text-sm text-slate-500">Tetapkan dan ubah wewenang aktor sistem: Admin, Pemilik Toko, atau Karyawan.</p>
     </div>
-
 </div>
 
 @if (session('success'))
@@ -32,31 +31,50 @@
 @endif
 
 <!-- Kartu Ikhtisar Role -->
-<div class="mb-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+<div class="mb-6 grid grid-cols-1 items-stretch gap-5 md:grid-cols-3">
     @foreach ($roles as $r)
     @php
-    $style = match($r->slug) {
-    'admin' => ['border' => 'border-brand/20', 'bg' => 'bg-brand/[0.03]', 'pill' => 'bg-brand/10 text-brand'],
-    'pemilik_toko' => ['border' => 'border-line', 'bg' => 'bg-canvas', 'pill' => 'bg-slate-100 text-slate-700'],
-    'karyawan' => ['border' => 'border-amber-200', 'bg' => 'bg-amber-50/60', 'pill' => 'bg-amber-100 text-amber-700'],
-    default => ['border' => 'border-line', 'bg' => 'bg-canvas', 'pill' => 'bg-slate-100 text-slate-700']
-    };
+        $style = match($r->slug) {
+            'admin' => ['border' => 'border-brand/20', 'bg' => 'bg-brand/[0.03]', 'pill' => 'bg-brand/10 text-brand'],
+            'pemilik_toko' => ['border' => 'border-line', 'bg' => 'bg-canvas', 'pill' => 'bg-slate-100 text-slate-700'],
+            'karyawan' => ['border' => 'border-amber-200', 'bg' => 'bg-amber-50/60', 'pill' => 'bg-amber-100 text-amber-700'],
+            default => ['border' => 'border-line', 'bg' => 'bg-canvas', 'pill' => 'bg-slate-100 text-slate-700']
+        };
+        $allPermissions = $r->permissions->pluck('name')->values();
+        $visiblePermissions = $allPermissions->take(4);
+        $extraPermissions = $allPermissions->slice(4)->values();
     @endphp
-    <div class="rounded-2xl border {{ $style['border'] }} {{ $style['bg'] }} p-5 shadow-[0_2px_10px_rgba(15,43,92,0.04)]">
-        <div class="mb-3 flex items-center justify-between gap-3">
-            <span class="rounded-md px-2.5 py-0.5 text-[11px] font-semibold {{ $style['pill'] }}">{{ $r->slug }}</span>
-            <span class="text-xs text-slate-500">{{ $r->permissions->count() }} Izin Fitur</span>
-        </div>
-        <h3 class="text-base font-semibold text-ink">{{ $r->name }}</h3>
-        <div class="mt-3 flex flex-wrap gap-1.5">
-            @foreach ($r->permissions->take(4) as $p)
-            <span class="rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">{{ $p->name }}</span>
-            @endforeach
-            @if ($r->permissions->count() > 4)
-            <span class="rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">
-                +{{ $r->permissions->count() - 4 }} lainnya
-            </span>
-            @endif
+    <div class="role-card flex h-full flex-col justify-between rounded-2xl border {{ $style['border'] }} {{ $style['bg'] }} p-5 shadow-[0_2px_10px_rgba(15,43,92,0.04)]">
+        <div>
+            <div class="mb-3 flex items-center justify-between gap-3">
+                <span class="rounded-md px-2.5 py-0.5 text-[11px] font-semibold {{ $style['pill'] }}">{{ $r->slug }}</span>
+                <span class="text-xs text-slate-500">{{ $r->permissions->count() }} Izin Fitur</span>
+            </div>
+
+            <h3 class="text-base font-semibold text-ink">{{ $r->name }}</h3>
+
+            <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                @foreach ($visiblePermissions as $pName)
+                <span class="rounded-md border border-line/70 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600">{{ $pName }}</span>
+                @endforeach
+
+                @if ($extraPermissions->isNotEmpty())
+                <span class="extra-permissions hidden contents">
+                    @foreach ($extraPermissions as $extraName)
+                    <span class="rounded-md border border-line/70 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600">{{ $extraName }}</span>
+                    @endforeach
+                </span>
+
+                <button
+                    type="button"
+                    onclick="togglePermissions(this)"
+                    data-count="{{ $extraPermissions->count() }}"
+                    aria-expanded="false"
+                    class="cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-brand/40 hover:bg-brand/5 hover:text-brand">
+                    +{{ $extraPermissions->count() }} lainnya
+                </button>
+                @endif
+            </div>
         </div>
     </div>
     @endforeach
@@ -67,17 +85,18 @@
     <form method="GET" action="{{ route('admin.hak-akses.index') }}" class="grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-end">
         <div class="sm:col-span-6">
             <label for="search" class="mb-2 block text-xs font-semibold text-slate-700">Cari Pengguna</label>
-            <div class="relative">
+            <div class="relative flex items-center">
+                <svg class="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
                 <input
                     type="text"
                     id="search"
                     name="search"
                     value="{{ request('search') }}"
                     placeholder="Cari pengguna berdasarkan nama, username, atau email..."
+                    style="padding-left: 2.5rem;"
                     class="admin-input-icon h-12 w-full rounded-[10px] border border-line bg-white pl-10 pr-4 text-sm text-ink transition placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20">
-                <svg class="pointer-events-none absolute left-3 top-3.5 h-5 w-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
             </div>
         </div>
 
@@ -152,10 +171,10 @@
                         @php
                         $roleSlug = $user->role?->slug;
                         $badgeClass = match($roleSlug) {
-                        'admin' => 'bg-brand/10 text-brand border-brand/20',
-                        'pemilik_toko' => 'bg-slate-100 text-slate-700 border-line',
-                        'karyawan' => 'bg-amber-50 text-amber-700 border-amber-200',
-                        default => 'bg-canvas text-slate-600 border-line'
+                            'admin' => 'bg-brand/10 text-brand border-brand/20',
+                            'pemilik_toko' => 'bg-slate-100 text-slate-700 border-line',
+                            'karyawan' => 'bg-amber-50 text-amber-700 border-amber-200',
+                            default => 'bg-canvas text-slate-600 border-line'
                         };
                         @endphp
                         <span class="inline-flex items-center rounded-lg border px-3 py-1 text-xs font-semibold {{ $badgeClass }}">
@@ -207,4 +226,25 @@
     </div>
     @endif
 </div>
+
+<script>
+    function togglePermissions(button) {
+        const container = button.parentElement;
+        const extraGroup = container.querySelector('.extra-permissions');
+        if (!extraGroup) return;
+
+        const isExpanded = button.getAttribute('aria-expanded') === 'true';
+        const count = button.getAttribute('data-count');
+
+        if (isExpanded) {
+            extraGroup.classList.add('hidden');
+            button.setAttribute('aria-expanded', 'false');
+            button.textContent = `+${count} lainnya`;
+        } else {
+            extraGroup.classList.remove('hidden');
+            button.setAttribute('aria-expanded', 'true');
+            button.textContent = 'Sembunyikan';
+        }
+    }
+</script>
 @endsection
